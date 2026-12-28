@@ -263,7 +263,7 @@ function LoginPage({ onLogin }: { onLogin: (email: string, password: string, cre
     event.preventDefault()
     setMessage('')
     if (!isFirebaseConfigured) {
-      setMessage('Firebase is not configured yet. Add the Firebase Web config to .env.local and enable Email/Password sign-in.')
+      setMessage('Firebase config is missing. Put VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID in .env.local as KEY=value lines (not a JavaScript object), then restart Vite.')
       return
     }
     void onLogin(userName.trim(), password, createAccount).catch((error: unknown) => {

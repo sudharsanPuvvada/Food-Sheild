@@ -25,4 +25,6 @@ The sign-in screen supports creating an account and signing in with Firebase Aut
 3. Copy `.env.example` to `.env.local` and add the Web app's `apiKey`, `authDomain`, `projectId`, and `appId`.
 4. Restart the Vite development server.
 
+Enter these values as `VITE_FIREBASE_...=value` lines, as shown in `.env.example`; do not paste Firebase's generated `const firebaseConfig = { ... }` JavaScript snippet into the env file.
+
 The Firebase Web config is public client configuration, not a service-account key. Never put service-account credentials in this frontend. HSN lookup results, purchasing lists, prices, alert needs, and photos are illustrative sample data and should be verified before use.
