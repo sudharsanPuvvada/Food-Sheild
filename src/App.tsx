@@ -1,11 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   BarChart3, Bell, ChevronRight, CircleAlert, CloudSun, Info,
   Leaf, Menu, Recycle, Search, Sprout, Warehouse, X,
   IndianRupee, Check, Globe2, ArrowUpRight, ArrowDownRight,
-  PackageCheck, Tractor, HeartHandshake, Code2, Mail, Eye, EyeOff,
+  PackageCheck, Tractor, HeartHandshake, Barcode, Eye, EyeOff,
   Palette, LogOut, ArrowRight, ShieldCheck
 } from 'lucide-react'
+import { FirebaseError } from 'firebase/app'
+import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import {
   Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer,
   Tooltip, XAxis, YAxis
@@ -13,6 +15,7 @@ import {
 import { DashboardOverview, ModulePage } from './ModulePages'
 import { dashboardStats, foodBalance, hsnProducts, marketPreview, solutionCards } from './module-data'
 import type { HsnProduct, NavItem, SolutionIconName } from './module-data'
+import { firebaseAuth, isFirebaseConfigured } from './firebase'
 
 type Theme = 'dark' | 'light' | 'white' | 'forest' | 'violet'
 
@@ -36,6 +39,11 @@ const navItems: { label: NavItem; icon: typeof Leaf }[] = [
 
 const statIcons = { leaf: Leaf, warehouse: Warehouse, recycle: Recycle, rupee: IndianRupee }
 const solutionIcons: Record<SolutionIconName, typeof Leaf> = { tractor: Tractor, warehouse: Warehouse, recycle: Recycle }
+const heroImages = [
+  'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1800&q=88',
+  'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1800&q=88',
+  'https://images.unsplash.com/photo-1627920769541-daa658ed6b59?auto=format&fit=crop&w=1800&q=88',
+]
 
 function Sidebar({ active, setActive, open, setOpen }: {
   active: NavItem
@@ -75,7 +83,7 @@ function Sidebar({ active, setActive, open, setOpen }: {
         </nav>
         <div className="sustainability">
           <Globe2 size={18} />
-          <span>A Food Secure Tomorrow<br />Together</span>
+          <span>Growing food.<br />Growing hope.</span>
         </div>
         <div className="sidebar-footer">
           <div className="earth"><Globe2 /><Sprout /></div>
@@ -108,7 +116,7 @@ function HsnLookup({ open, setOpen, onOpen }: {
   return (
     <div className="hsn-wrap">
       <button className={`hsn-button ${open ? 'selected' : ''}`} onClick={() => { setOpen(!open); onOpen() }} aria-expanded={open}>
-        <Code2 size={16} /><span>HSN code</span>
+        <Barcode size={16} /><span>HSN code</span>
       </button>
       {open && (
         <div className="hsn-popover">
@@ -120,25 +128,33 @@ function HsnLookup({ open, setOpen, onOpen }: {
           </form>
           {searched && (result ? (
             <div className="hsn-result">
-              <span className="hsn-result-code">HSN {result.code}</span>
               <strong>{result.name}</strong>
-              <span>{result.classification}</span>
-              <span>Purchase unit: {result.unit}</span>
-              <span>Example price: {result.price}</span>
+              <strong className="hsn-price">Price: {result.price}</strong>
+              <span className="hsn-result-code">HSN {result.code} · {result.classification}</span>
+              <span>Unit: {result.unit}</span>
+              <div className="hsn-purchase-list">
+                <b>Purchasing list</b>
+                {result.purchases.length ? (
+                  result.purchases.map((purchase) => (
+                    <div className="hsn-purchase-row" key={`${purchase.customerName}-${purchase.date}`}>
+                      <span>{purchase.customerName}</span><span>{purchase.quantity}</span><time>{purchase.date}</time>
+                    </div>
+                  ))
+                ) : <span>No sample purchases recorded.</span>}
+              </div>
             </div>
           ) : <div className="hsn-not-found">No item found for that code in this sample list.</div>)}
-          <small className="hsn-disclaimer">Sample lookup only; verify official HSN classification and current prices before purchase.</small>
+          <small className="hsn-disclaimer">Sample HSN, purchaser, and price records only; verify official classifications and current prices before purchase.</small>
         </div>
       )}
     </div>
   )
 }
 
-function TopNavbar({ setOpen, query, setQuery, setAuthenticated, userName, theme, setTheme }: {
+function TopNavbar({ setOpen, query, setQuery, userName, theme, setTheme }: {
   setOpen: (open: boolean) => void
   query: string
   setQuery: (query: string) => void
-  setAuthenticated: (authenticated: boolean) => void
   userName: string
   theme: Theme
   setTheme: (theme: Theme) => void
@@ -146,13 +162,31 @@ function TopNavbar({ setOpen, query, setQuery, setAuthenticated, userName, theme
   const [notifications, setNotifications] = useState(false)
   const [profile, setProfile] = useState(false)
   const [hsnOpen, setHsnOpen] = useState(false)
+  const [actionError, setActionError] = useState('')
+  const hsnRef = useRef<HTMLDivElement>(null)
+  const notificationRef = useRef<HTMLDivElement>(null)
+  const profileRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const closeMenus = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (!hsnRef.current?.contains(target)) setHsnOpen(false)
+      if (!notificationRef.current?.contains(target)) setNotifications(false)
+      if (!profileRef.current?.contains(target)) setProfile(false)
+    }
+    document.addEventListener('pointerdown', closeMenus)
+    return () => document.removeEventListener('pointerdown', closeMenus)
+  }, [])
 
   return (
     <header className="topbar">
       <button className="menu-button" aria-label="Open navigation" onClick={() => setOpen(true)}><Menu /></button>
       <div className="topbar-spacer" />
       <div className="top-tools">
-        <HsnLookup open={hsnOpen} setOpen={setHsnOpen} onOpen={() => { setNotifications(false); setProfile(false) }} />
+        <div ref={hsnRef}>
+          <HsnLookup open={hsnOpen} setOpen={setHsnOpen} onOpen={() => { setNotifications(false); setProfile(false) }} />
+        </div>
         <label className="search-box">
           <Search size={18} />
           <input
@@ -164,7 +198,7 @@ function TopNavbar({ setOpen, query, setQuery, setAuthenticated, userName, theme
         </label>
       </div>
       <div className="top-actions">
-        <div className="dropdown-wrap">
+        <div className="dropdown-wrap" ref={notificationRef}>
           <button className="icon-button" aria-label="Notifications" onClick={() => { setNotifications(!notifications); setProfile(false); setHsnOpen(false) }}>
             <Bell size={19} /><span className="notification-badge">2</span>
           </button>
@@ -176,7 +210,7 @@ function TopNavbar({ setOpen, query, setQuery, setAuthenticated, userName, theme
             </div>
           )}
         </div>
-        <div className="dropdown-wrap">
+        <div className="dropdown-wrap" ref={profileRef}>
           <button className="avatar" aria-label="Open profile" onClick={() => { setProfile(!profile); setNotifications(false); setHsnOpen(false) }}>SN</button>
           {profile && (
             <div className="dropdown profile-menu">
@@ -198,7 +232,18 @@ function TopNavbar({ setOpen, query, setQuery, setAuthenticated, userName, theme
                   ))}
                 </div>
               </div>
-              <button className="signout-button" onClick={() => { setProfile(false); setAuthenticated(false) }}><LogOut size={14} /> Sign out</button>
+              {actionError && <p className="profile-action-error" role="alert">{actionError}</p>}
+              <button className="signout-button" onClick={() => {
+                setActionError('')
+                if (!firebaseAuth) {
+                  setActionError('Firebase is not configured.')
+                  return
+                }
+                void signOut(firebaseAuth).catch((error: unknown) => {
+                  console.error('Firebase sign-out failed.', error)
+                  setActionError('Could not sign out. Please try again.')
+                })
+              }}><LogOut size={14} /> Sign out</button>
             </div>
           )}
         </div>
@@ -207,15 +252,47 @@ function TopNavbar({ setOpen, query, setQuery, setAuthenticated, userName, theme
   )
 }
 
-function LoginPage({ onLogin }: { onLogin: (userName: string) => void }) {
+function LoginPage({ onLogin }: { onLogin: (email: string, password: string, createAccount: boolean) => Promise<void> }) {
   const [userName, setUserName] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [message, setMessage] = useState('')
+  const [createAccount, setCreateAccount] = useState(false)
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    onLogin(userName.trim())
+    setMessage('')
+    if (!isFirebaseConfigured) {
+      setMessage('Firebase is not configured yet. Add the Firebase Web config to .env.local and enable Email/Password sign-in.')
+      return
+    }
+    void onLogin(userName.trim(), password, createAccount).catch((error: unknown) => {
+      if (error instanceof FirebaseError) {
+        switch (error.code) {
+          case 'auth/invalid-credential':
+          case 'auth/wrong-password':
+            setMessage('Email or password is incorrect.')
+            break
+          case 'auth/email-already-in-use':
+            setMessage('An account with this email already exists. Sign in instead.')
+            break
+          case 'auth/weak-password':
+            setMessage('Choose a stronger password with at least 6 characters.')
+            break
+          case 'auth/invalid-email':
+            setMessage('Enter a valid email address.')
+            break
+          case 'auth/too-many-requests':
+            setMessage('Too many attempts. Please wait and try again.')
+            break
+          default:
+            setMessage(createAccount ? 'Account creation failed. Please try again.' : 'Sign-in failed. Please check your details and try again.')
+        }
+        return
+      }
+      console.error(`Firebase ${createAccount ? 'account creation' : 'sign-in'} failed.`, error)
+      setMessage(createAccount ? 'Account creation is temporarily unavailable. Please try again.' : 'Sign-in is temporarily unavailable. Please try again.')
+    })
   }
 
   return (
@@ -224,6 +301,7 @@ function LoginPage({ onLogin }: { onLogin: (userName: string) => void }) {
         <div className="login-image login-image-main" />
         <div className="login-image login-image-small login-image-crops" />
         <div className="login-image login-image-small login-image-farm" />
+        <div className="login-image login-image-small login-image-storage" />
         <div className="login-visual-shade" />
         <div className="login-brand">
           <div className="brand-mark"><Sprout /><Leaf /></div>
@@ -244,24 +322,24 @@ function LoginPage({ onLogin }: { onLogin: (userName: string) => void }) {
         <div className="login-card">
           <div className="login-icon"><ShieldCheck size={22} /></div>
           <span className="login-card-kicker">WELCOME TO FOODSHIELD</span>
-          <h2>Your food-secure future<br />starts here.</h2>
-          <p className="login-description">Sign in to explore insights and solutions for a stronger food system.</p>
+          <h2>{createAccount ? <>Join FoodShield<br />today.</> : <>Your food-secure future<br />starts here.</>}</h2>
+          <p className="login-description">{createAccount ? 'Create your account to explore food system insights and solutions.' : 'Sign in to explore insights and solutions for a stronger food system.'}</p>
           <form className="login-form" onSubmit={submit}>
-            <label htmlFor="login-user">Email or username</label>
-            <input id="login-user" type="text" autoComplete="username" required value={userName} onChange={(event) => setUserName(event.target.value)} placeholder="you@example.com" />
-            <div className="password-label"><label htmlFor="login-password">Password</label><button type="button" onClick={() => setMessage('Password recovery is not available in this demo.')}>Forgot?</button></div>
+            <label htmlFor="login-user">Email</label>
+            <input id="login-user" type="email" autoComplete="username" required value={userName} onChange={(event) => setUserName(event.target.value)} placeholder="you@example.com" />
+            <div className="password-label"><label htmlFor="login-password">Password</label></div>
             <div className="password-input">
-              <input id="login-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" />
+              <input id="login-password" type={showPassword ? 'text' : 'password'} autoComplete={createAccount ? 'new-password' : 'current-password'} minLength={createAccount ? 6 : undefined} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" />
               <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
             </div>
-            <button className="login-submit" type="submit">Continue with email <ArrowRight size={17} /></button>
+            <button className="login-submit" type="submit">{createAccount ? 'Create account' : 'Sign in'} <ArrowRight size={17} /></button>
           </form>
-          <div className="login-divider"><span />or<span /></div>
-          <button className="google-button" onClick={() => setMessage('Google sign-in is not connected yet. Use email to enter this demo.')}>
-            <span className="google-g">G</span> Continue with Google
-          </button>
+          <div className="login-account-switch">
+            <span>{createAccount ? 'Already have an account?' : 'New to FoodShield?'}</span>
+            <button type="button" onClick={() => { setCreateAccount(!createAccount); setMessage('') }}>{createAccount ? 'Sign in' : 'Create account'}</button>
+          </div>
           {message && <div className="login-message" role="status">{message}</div>}
-          <div className="login-footnote"><ShieldCheck size={13} /> Demo sign-in only. Authentication is not connected.</div>
+          <div className="login-footnote"><ShieldCheck size={13} /> Secure sign-in powered by Firebase Authentication.</div>
         </div>
         <div className="login-footer"><span>© 2026 FoodShield</span><span>Feed • Protect • Sustain</span></div>
       </section>
@@ -270,9 +348,15 @@ function LoginPage({ onLogin }: { onLogin: (userName: string) => void }) {
 }
 
 function Hero({ navigate }: { navigate: (item: NavItem) => void }) {
+  const [imageIndex, setImageIndex] = useState(0)
+  useEffect(() => {
+    const interval = window.setInterval(() => setImageIndex((index) => (index + 1) % heroImages.length), 8000)
+    return () => window.clearInterval(interval)
+  }, [])
+
   return (
     <section className="hero">
-      <div className="hero-image" />
+      <div key={imageIndex} className="hero-image" style={{ backgroundImage: `url("${heroImages[imageIndex]}")` }} />
       <div className="hero-shade" />
       <div className="hero-glow" />
       <div className="hero-content">
@@ -436,6 +520,16 @@ export default function App() {
     return () => window.removeEventListener('popstate', syncWithHistory)
   }, [])
 
+  useEffect(() => {
+    if (!firebaseAuth) return
+    return onAuthStateChanged(firebaseAuth, (user) => {
+      setAuthenticated(Boolean(user))
+      setUserName(user?.email ?? '')
+    }, (error) => {
+      console.error('Firebase authentication state could not be read.', error)
+    })
+  }, [])
+
   return (
     authenticated ? (
       <div className="app-shell" data-theme={theme}>
@@ -445,7 +539,6 @@ export default function App() {
             setOpen={setDrawerOpen}
             query={query}
             setQuery={setQuery}
-            setAuthenticated={setAuthenticated}
             userName={userName}
             theme={theme}
             setTheme={setTheme}
@@ -481,6 +574,12 @@ export default function App() {
           ) : <ModulePage active={active} globalSearch={query} />}
         </main>
       </div>
-    ) : <LoginPage onLogin={(name) => { setUserName(name); setAuthenticated(true) }} />
+    ) : <LoginPage onLogin={(email, password, createAccount) => {
+      if (!firebaseAuth) throw new Error('Firebase is not configured.')
+      const request = createAccount
+        ? createUserWithEmailAndPassword(firebaseAuth, email, password)
+        : signInWithEmailAndPassword(firebaseAuth, email, password)
+      return request.then(() => undefined)
+    }} />
   )
 }

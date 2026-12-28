@@ -1,16 +1,23 @@
 export type NavItem = 'Dashboard' | 'Agriculture' | 'Storage' | 'Food Waste' | 'Market Prices' | 'Urgency' | 'About'
 
-export type HsnProduct = { code: string; name: string; classification: string; unit: string; price: string }
+export type HsnProduct = {
+  code: string
+  name: string
+  classification: string
+  unit: string
+  price: string
+  purchases: { customerName: string; quantity: string; date: string }[]
+}
 
 export const hsnProducts: HsnProduct[] = [
-  { code: '1006', name: 'Rice', classification: 'Rice, whether or not milled or polished', unit: '1 kg bag', price: '₹42 (illustrative)' },
-  { code: '1001', name: 'Wheat', classification: 'Wheat and meslin', unit: '1 kg bag', price: '₹38 (illustrative)' },
-  { code: '1005', name: 'Maize', classification: 'Maize (corn)', unit: '1 kg bag', price: '₹24 (illustrative)' },
-  { code: '0702', name: 'Tomatoes', classification: 'Tomatoes, fresh or chilled', unit: '1 kg crate', price: '₹28 (illustrative)' },
-  { code: '0701', name: 'Potatoes', classification: 'Potatoes, fresh or chilled', unit: '1 kg bag', price: '₹32 (illustrative)' },
-  { code: '0803', name: 'Bananas', classification: 'Bananas, including plantains', unit: '1 dozen', price: '₹48 (illustrative)' },
-  { code: '5201', name: 'Cotton', classification: 'Cotton, not carded or combed', unit: '1 kg bale', price: '₹68 (illustrative)' },
-  { code: '0713', name: 'Pulses', classification: 'Dried leguminous vegetables', unit: '1 kg bag', price: '₹92 (illustrative)' },
+  { code: '1006', name: 'Rice', classification: 'Rice, whether or not milled or polished', unit: '1 kg bag', price: '₹42 (illustrative)', purchases: [{ customerName: 'Ananya Rao', quantity: '25 kg', date: '18 Jun 2026' }, { customerName: 'Green Basket Co-op', quantity: '80 kg', date: '17 Jun 2026' }] },
+  { code: '1001', name: 'Wheat', classification: 'Wheat and meslin', unit: '1 kg bag', price: '₹38 (illustrative)', purchases: [{ customerName: 'Kiran Singh', quantity: '40 kg', date: '18 Jun 2026' }] },
+  { code: '1005', name: 'Maize', classification: 'Maize (corn)', unit: '1 kg bag', price: '₹24 (illustrative)', purchases: [{ customerName: 'Meera Patel', quantity: '60 kg', date: '16 Jun 2026' }] },
+  { code: '0702', name: 'Tomatoes', classification: 'Tomatoes, fresh or chilled', unit: '1 kg crate', price: '₹28 (illustrative)', purchases: [{ customerName: 'Nashik Fresh Market', quantity: '12 crates', date: '18 Jun 2026' }] },
+  { code: '0701', name: 'Potatoes', classification: 'Potatoes, fresh or chilled', unit: '1 kg bag', price: '₹32 (illustrative)', purchases: [{ customerName: 'Ravi Kumar', quantity: '30 kg', date: '15 Jun 2026' }] },
+  { code: '0803', name: 'Bananas', classification: 'Bananas, including plantains', unit: '1 dozen', price: '₹48 (illustrative)', purchases: [{ customerName: 'Sunrise Community Kitchen', quantity: '15 dozen', date: '18 Jun 2026' }] },
+  { code: '5201', name: 'Cotton', classification: 'Cotton, not carded or combed', unit: '1 kg bale', price: '₹68 (illustrative)', purchases: [{ customerName: 'Deccan Textiles', quantity: '10 bales', date: '12 Jun 2026' }] },
+  { code: '0713', name: 'Pulses', classification: 'Dried leguminous vegetables', unit: '1 kg bag', price: '₹92 (illustrative)', purchases: [{ customerName: 'Ludhiana Food Share', quantity: '35 kg', date: '17 Jun 2026' }] },
 ]
 
 export type SolutionIconName = 'tractor' | 'warehouse' | 'recycle'
@@ -192,15 +199,19 @@ export type FoodAlert = {
   date: string
   time: string
   description: string
+  item: string
+  quantity: number
+  quantityUnit: string
+  demandWindow: string
   status: AlertStatus
   response: string
 }
 
 export const initialAlerts: FoodAlert[] = [
-  { id: 'A-901', title: 'Flood risk to stored grain', region: 'Ludhiana, Punjab', severity: 'Critical', date: '2026-06-23', time: '08:15', description: 'Heavy rainfall may affect low-lying grain stores. Inspect drainage and move exposed stock.', status: 'Open', response: '3 storage sites flagged' },
-  { id: 'A-902', title: 'Cold-chain temperature variance', region: 'Salem, Tamil Nadu', severity: 'High', date: '2026-06-23', time: '07:40', description: 'A chiller is outside its preferred range. Verify refrigeration and inspect perishable stock.', status: 'Responding', response: 'Local team assigned' },
-  { id: 'A-903', title: 'Dry spell monitoring', region: 'Nashik, Maharashtra', severity: 'Medium', date: '2026-06-22', time: '16:20', description: 'Below-average rainfall could affect early-season crop moisture. Review irrigation plans.', status: 'Open', response: 'Water plan review requested' },
-  { id: 'A-904', title: 'Local grain supply watch', region: 'Agra, Uttar Pradesh', severity: 'Low', date: '2026-06-22', time: '11:05', description: 'Regional demand is rising. Track grain availability and coordinate with distribution centres.', status: 'Resolved', response: 'Supply check completed' },
+  { id: 'A-901', title: 'Flood risk to stored grain', region: 'Ludhiana, Punjab', severity: 'Critical', date: '2026-06-23', time: '08:15', description: 'Heavy rainfall may affect low-lying grain stores. Inspect drainage and move exposed stock.', item: 'Rice', quantity: 1200, quantityUnit: 'kg', demandWindow: 'Within 48 hours', status: 'Open', response: '3 storage sites flagged' },
+  { id: 'A-902', title: 'Cold-chain temperature variance', region: 'Salem, Tamil Nadu', severity: 'High', date: '2026-06-23', time: '07:40', description: 'A chiller is outside its preferred range. Verify refrigeration and inspect perishable stock.', item: 'Fresh vegetables', quantity: 450, quantityUnit: 'kg', demandWindow: 'Within 24 hours', status: 'Responding', response: 'Local team assigned' },
+  { id: 'A-903', title: 'Dry spell monitoring', region: 'Nashik, Maharashtra', severity: 'Medium', date: '2026-06-22', time: '16:20', description: 'Below-average rainfall could affect early-season crop moisture. Review irrigation plans.', item: 'Drinking water', quantity: 800, quantityUnit: 'litres', demandWindow: 'Within 3 days', status: 'Open', response: 'Water plan review requested' },
+  { id: 'A-904', title: 'Local grain supply watch', region: 'Agra, Uttar Pradesh', severity: 'Low', date: '2026-06-22', time: '11:05', description: 'Regional demand is rising. Track grain availability and coordinate with distribution centres.', item: 'Wheat flour', quantity: 300, quantityUnit: 'kg', demandWindow: 'Within 5 days', status: 'Resolved', response: 'Supply check completed' },
 ]
 
 export const regionSecurity = [

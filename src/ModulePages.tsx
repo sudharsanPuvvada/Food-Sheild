@@ -161,7 +161,11 @@ function isAlertList(value: unknown): value is FoodAlert[] {
     'id' in alert && typeof alert.id === 'string' &&
     'title' in alert && typeof alert.title === 'string' &&
     'severity' in alert && ['Critical', 'High', 'Medium', 'Low'].includes(String(alert.severity)) &&
-    'status' in alert && ['Open', 'Responding', 'Resolved'].includes(String(alert.status))
+    'status' in alert && ['Open', 'Responding', 'Resolved'].includes(String(alert.status)) &&
+    'item' in alert && typeof alert.item === 'string' &&
+    'quantity' in alert && typeof alert.quantity === 'number' &&
+    'quantityUnit' in alert && typeof alert.quantityUnit === 'string' &&
+    'demandWindow' in alert && typeof alert.demandWindow === 'string'
   )
 }
 
@@ -736,7 +740,7 @@ function UrgencyPage({ globalSearch }: { globalSearch: string }) {
     (severity === 'All severities' || alert.severity === severity) &&
     (status === 'All statuses' || alert.status === status) &&
     (region === 'All regions' || alert.region.includes(region)) &&
-    (!query || `${alert.title} ${alert.region} ${alert.description} ${alert.severity} ${alert.status}`.toLowerCase().includes(query))
+    (!query || `${alert.title} ${alert.region} ${alert.description} ${alert.severity} ${alert.status} ${alert.item}`.toLowerCase().includes(query))
   )
   const activeAlerts = alerts.filter((alert) => alert.status !== 'Resolved').length
   const criticalAlerts = alerts.filter((alert) => alert.severity === 'Critical' && alert.status !== 'Resolved').length
@@ -799,6 +803,11 @@ function UrgencyPage({ globalSearch }: { globalSearch: string }) {
               <div className="alert-main">
                 <div className="alert-title-row"><h3>{alert.title}</h3><StatusBadge tone={alert.severity}>{alert.severity}</StatusBadge></div>
                 <p>{alert.description}</p>
+                <div className="alert-need">
+                  <strong>Urgent need: {alert.item}</strong>
+                  <span>{alert.quantity.toLocaleString()} {alert.quantityUnit} needed</span>
+                  <span>Demand expected {alert.demandWindow.toLowerCase()}</span>
+                </div>
                 <div className="alert-meta"><span><MapPin size={13} />{alert.region}</span><time>{alert.date} · {alert.time}</time><span>{alert.response}</span></div>
               </div>
               <label className="alert-status-control"><span>Response</span><select value={alert.status} onChange={(event) => { if (isAlertStatus(event.target.value)) updateStatus(alert.id, event.target.value) }}><option>Open</option><option>Responding</option><option>Resolved</option></select></label>

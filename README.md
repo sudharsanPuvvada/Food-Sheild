@@ -16,4 +16,13 @@ npm run dev
 npm run build
 ```
 
-The sign-in screen is a front-end demo only; authentication and Google sign-in are not connected to a provider. HSN lookup results and purchase prices are illustrative sample data and should be verified before use.
+## Firebase sign-in setup
+
+The sign-in screen supports creating an account and signing in with Firebase Authentication using email and password. Firebase validates credentials and manages the signed-in session; passwords are never saved in browser storage by this app.
+
+1. Create a Firebase project and register a Web app.
+2. In Firebase Console, enable **Authentication → Sign-in method → Email/Password**.
+3. Copy `.env.example` to `.env.local` and add the Web app's `apiKey`, `authDomain`, `projectId`, and `appId`.
+4. Restart the Vite development server.
+
+The Firebase Web config is public client configuration, not a service-account key. Never put service-account credentials in this frontend. HSN lookup results, purchasing lists, prices, alert needs, and photos are illustrative sample data and should be verified before use.
